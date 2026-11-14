@@ -1,17 +1,21 @@
 // Assemble the platform package (@keri-ts/lmdb-js-<platform>-<arch>) for this machine.
 //
-// Usage: node fork/platform-package.mjs <out-dir>
+// Usage: node fork/platform-package.mjs <out-dir> [<musl-addon>]
+//   <musl-addon>  Linux only, required there: the same addon built on musl (Alpine)
 //
 // Copies build/Release/lmdb.node under the N-API file name the loader
 // (node-gyp-build-optional-packages) selects, writes the package.json, and adds
 // the licenses of everything compiled into the binary: lmdb-js (MIT), LMDB
-// (OpenLDAP Public License) and lz4's lib/ (BSD 2-Clause).
+// (OpenLDAP Public License) and lz4's lib/ (BSD 2-Clause). Like upstream's
+// @lmdb/lmdb-linux-*, one Linux package carries node.napi.glibc.node and
+// node.napi.musl.node and declares no libc, so npm installs it on both and the
+// loader picks the file for the running libc.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const outDir = process.argv[2];
-if (!outDir) throw new Error('usage: node fork/platform-package.mjs <out-dir>');
+const [outDir, muslAddon] = process.argv.slice(2);
+if (!outDir) throw new Error('usage: node fork/platform-package.mjs <out-dir> [<musl-addon>]');
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const main = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -26,16 +30,24 @@ if (main.optionalDependencies?.[name] !== main.version) {
 	throw new Error(`package.json optionalDependencies must list ${name}@${main.version}`);
 }
 
-// 2. Linux binaries are glibc builds; tag them so a musl system falls back to source.
-if (platform === 'linux' && process.report?.getReport().header.glibcVersionRuntime === undefined) {
-	throw new Error('platform packages are built for glibc only');
+// 2. The addon files, tagged by libc on Linux. This machine's build is the glibc one there.
+const addons = {};
+if (platform === 'linux') {
+	if (process.report?.getReport().header.glibcVersionRuntime === undefined) {
+		throw new Error('assemble Linux platform packages on glibc; pass the musl addon as an argument');
+	}
+	if (!muslAddon || !fs.existsSync(muslAddon)) throw new Error('Linux platform packages need the musl addon');
+	addons['node.napi.glibc.node'] = path.join(root, 'build/Release/lmdb.node');
+	addons['node.napi.musl.node'] = muslAddon;
+} else {
+	if (muslAddon) throw new Error(`no musl addon belongs in a ${tuple} package`);
+	addons['node.napi.node'] = path.join(root, 'build/Release/lmdb.node');
 }
-const addonFile = platform === 'linux' ? 'node.napi.glibc.node' : 'node.napi.node';
 
 const dir = path.join(outDir, tuple);
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir, { recursive: true });
-fs.copyFileSync(path.join(root, 'build/Release/lmdb.node'), path.join(dir, addonFile));
+for (const [target, source] of Object.entries(addons)) fs.copyFileSync(source, path.join(dir, target));
 
 // 3. Licenses of the code compiled into the binary.
 const licenses = {
@@ -56,9 +68,8 @@ const pkg = {
 	description,
 	os: [platform],
 	cpu: [arch],
-	...(platform === 'linux' ? { libc: ['glibc'] } : {}),
 	main: 'index.js',
-	files: ['index.js', addonFile, ...Object.keys(licenses), 'README.md'],
+	files: ['index.js', ...Object.keys(addons), ...Object.keys(licenses), 'README.md'],
 	license: 'MIT AND OLDAP-2.8 AND BSD-2-Clause',
 	author: main.author,
 	repository: main.repository,

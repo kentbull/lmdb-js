@@ -30,6 +30,12 @@ const addons = Object.keys(require.cache).filter(
 check(addons.length === 1, `one LMDB addon loaded (${runtime}): ${JSON.stringify(addons)}`);
 const addon = addons[0] ?? '';
 check(/node_modules[\\/]@keri-ts[\\/]lmdb-js-[a-z0-9]+-[a-z0-9]+[\\/]/.test(addon), 'addon comes from the platform package');
+// On Linux the loader must pick the build for the running libc out of the two the package carries.
+if (os.platform() === 'linux') {
+	const glibc = process.report?.getReport().header.glibcVersionRuntime !== undefined;
+	const flavour = glibc ? 'node.napi.glibc.node' : 'node.napi.musl.node';
+	check(addon.endsWith(flavour), `${glibc ? 'glibc' : 'musl'} runtime loads ${flavour}`);
+}
 check(!fs.existsSync('node_modules/@keri-ts/lmdb-js/build'), 'the main package has no build/ directory');
 check(version && !('nodeCompiledVersion' in version), 'N-API build without the V8 API (no nodeCompiledVersion)');
 

@@ -17,7 +17,9 @@ It differs from upstream in three ways:
   file descriptors and memory maps.
 - Prebuilt binaries ship as `@keri-ts/lmdb-js-linux-x64`,
   `@keri-ts/lmdb-js-linux-arm64` and `@keri-ts/lmdb-js-darwin-arm64`
-  (N-API, glibc on Linux). Other platforms fall back to a source build.
+  (N-API). Each Linux package carries a glibc and a musl (Alpine) build, as
+  upstream's do. Other platforms fall back to a source build, which needs
+  Python, make and a C++ compiler.
 
 Data-v1 builds lack the LMDB 0.9.90 features: encryption, assigned
 timestamps, direct writes, write metrics and remapping do not work, and
