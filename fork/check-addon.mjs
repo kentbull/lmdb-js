@@ -57,7 +57,19 @@ const dataVersion = file.readUInt32LE(headerBytes + 4);
 fs.rmSync(dir, { recursive: true, force: true });
 check(dataVersion === 1, `written LMDB data version: ${dataVersion}`);
 
-// 4. Descriptors: flat from the first cycle to the last.
+// 4. A value above lmdb-js's 16 MiB shared-buffer threshold: V8-linked builds have
+// terminated Deno on such reads, so read one back through a fresh environment.
+const bigDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lmdb-fork-big-'));
+const big = new Uint8Array(20 * 1024 * 1024).map((_, i) => i % 251);
+const bigDb = open({ path: bigDir, encoding: 'binary' });
+bigDb.putSync('big', big);
+const readBack = bigDb.get('big');
+const bigOk = readBack?.length === big.length && readBack[12345] === big[12345] && readBack[big.length - 1] === big[big.length - 1];
+await bigDb.close();
+fs.rmSync(bigDir, { recursive: true, force: true });
+check(bigOk, `20 MiB value round trip (${readBack?.length} bytes read)`);
+
+// 5. Descriptors: flat from the first cycle to the last.
 check(afterLast === afterFirst && peak === afterFirst, `fds over ${CYCLES} open/close cycles: after 1st ${afterFirst}, after last ${afterLast}, peak ${peak}`);
 
 console.log(`[check-addon] ${failures.length ? 'FAIL' : 'PASS'} (${runtime}, ${addon})`);
