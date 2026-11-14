@@ -23,7 +23,10 @@ const check = (ok, message) => {
 
 // 1. Which addon file was loaded: the loader requires it through the CommonJS cache.
 const require = createRequire(import.meta.url);
-const addons = Object.keys(require.cache).filter((file) => file.endsWith('.node') && /lmdb/.test(file));
+// Other addons (msgpackr-extract) may load too; select the files of this package.
+const addons = Object.keys(require.cache).filter(
+	(file) => file.endsWith('.node') && /node_modules[\\/]@keri-ts[\\/]lmdb-js/.test(file),
+);
 check(addons.length === 1, `one LMDB addon loaded (${runtime}): ${JSON.stringify(addons)}`);
 const addon = addons[0] ?? '';
 check(/node_modules[\\/]@keri-ts[\\/]lmdb-js-[a-z0-9]+-[a-z0-9]+[\\/]/.test(addon), 'addon comes from the platform package');
