@@ -1,0 +1,129 @@
+name: data-v1 build and test
+
+# Builds @keri-ts/lmdb-js: lmdb-js compiled for LMDB data format v1 (LMDB 0.9.29),
+# N-API only, with one prebuilt platform package per target. Each build job
+# compiles the addon, runs the upstream suite (known data-v1 gaps listed in
+# fork/upstream-suite.mjs), packs the tarballs, installs them into a fresh
+# project with scripts off and checks them under Node and Deno.
+#
+# Publishing happens only on a manual run with `publish: true` (npm trusted
+# publishing, no token). See the README's first section and fork/publish.sh.
+
+on:
+  push:
+    branches: [data-v1]
+  pull_request:
+    branches: [data-v1]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the built tarballs to npm"
+        type:        boolean
+        default:     false
+
+permissions:
+  contents: read
+
+concurrency:
+  group:              data-v1-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION:  "22"
+  DENO_VERSION:  "2.9.8"
+  OUT_DIR:       out
+  CONSUMER_DIR:  consumer
+
+jobs:
+  build:
+    name:            build ${{ matrix.platform }}
+    runs-on:         ${{ matrix.runner }}
+    # Linux builds run in Debian bullseye (glibc 2.31) so the binary also loads
+    # on older glibc systems than the runner's own.
+    container:       ${{ matrix.container }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform:  linux-x64
+            runner:    ubuntu-latest
+            container: node:22-bullseye@sha256:959fa6e5c12f4b08f58808f953c7a6a05f1f72629b57ef3a648b8809362fdad9
+
+          - platform:  linux-arm64
+            runner:    ubuntu-24.04-arm
+            container: node:22-bullseye@sha256:959fa6e5c12f4b08f58808f953c7a6a05f1f72629b57ef3a648b8809362fdad9
+
+          - platform:  darwin-arm64
+            runner:    macos-15
+            container: ""
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+
+      - name: Install dev dependencies
+        # Scripts off: the package's own install script would compile the addon.
+        run:  npm install --ignore-scripts --no-audit --no-fund
+
+      - name: Build the data-v1 N-API addon
+        run:  bash fork/build-addon.sh "$OUT_DIR"
+
+      - name: Run the upstream suite
+        run:  node --expose-gc fork/upstream-suite.mjs
+
+      - name: Pack the main and platform tarballs
+        run:  bash fork/pack.sh "$OUT_DIR"
+
+      - name: Install the tarballs with --ignore-scripts
+        run:  bash fork/install-tarballs.sh "$OUT_DIR" "$CONSUMER_DIR"
+
+      - name: Check the installed addon under Node
+        run:  bash fork/run-consumer-check.sh "$CONSUMER_DIR" node
+
+      - name: Check the installed addon under Deno
+        run:  bash fork/run-consumer-check.sh "$CONSUMER_DIR" deno
+
+      - name: Check the addon has no V8 symbols
+        run:  bash fork/check-symbols.sh "$CONSUMER_DIR"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name:              tarballs-${{ matrix.platform }}
+          path:              ${{ env.OUT_DIR }}/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name:    publish to npm
+    # Decided before any runner starts: only a manual run on data-v1 that asks for it.
+    if:      github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/data-v1'
+    needs:   build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC)
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tarballs-*
+          path:    artifacts
+
+      - name: Publish platform packages, then the main package
+        run:  bash fork/publish.sh artifacts
