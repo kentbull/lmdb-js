@@ -1,12 +1,12 @@
 {
-  "name": "lmdb",
+  "name": "@keri-ts/lmdb-js",
   "author": "Kris Zyp",
-  "version": "3.5.10",
-  "description": "Simple, efficient, scalable, high-performance LMDB interface",
+  "version": "3.5.10-v1.1",
+  "description": "Data-v1 build of lmdb-js: LMDB 0.9.29 (the format KERIpy reads), N-API only, with prebuilt binaries. Not the upstream lmdb package.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/kriszyp/lmdb-js.git"
+    "url": "git+https://github.com/kentbull/lmdb-js.git"
   },
   "keywords": [
     "lmdb",
@@ -86,6 +86,11 @@
     "ordered-binary": "^1.6.3",
     "weak-lru-cache": "^1.2.3"
   },
+  "optionalDependencies": {
+    "@keri-ts/lmdb-js-darwin-arm64": "3.5.10-v1.1",
+    "@keri-ts/lmdb-js-linux-arm64": "3.5.10-v1.1",
+    "@keri-ts/lmdb-js-linux-x64": "3.5.10-v1.1"
+  },
   "devDependencies": {
     "@midwayjs/deno-mocha": "^1.3.0",
     "node-gyp": ">=10.2.0",
@@ -103,9 +108,9 @@
     "tsd": "^0.14.0"
   },
   "bugs": {
-    "url": "https://github.com/kriszyp/lmdb-js/issues"
+    "url": "https://github.com/kentbull/lmdb-js/issues"
   },
-  "homepage": "https://github.com/kriszyp/lmdb-js#readme",
+  "homepage": "https://github.com/kentbull/lmdb-js/tree/data-v1#readme",
   "directories": {
     "test": "tests"
   },

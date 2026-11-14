@@ -5,7 +5,9 @@ let platformDeps = packageData.optionalDependencies = {};
 let packageName = packageData.name;
 let version = packageData.version;
 for (let prebuild of prebuilds) {
-	platformDeps['@' + packageName + '/' + packageName + '-' + prebuild] = version;
+	// a scoped name (@scope/name) is already scoped, as the loader and prebuildify expect
+	let scope = packageName[0] === '@' ? '' : '@' + packageName + '/';
+	platformDeps[scope + packageName + '-' + prebuild] = version;
 }
 /*if (version.endsWith('-v1')) {
 	packageData.version = version.slice(0, -3);

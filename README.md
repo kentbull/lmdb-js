@@ -1,3 +1,38 @@
+# @keri-ts/lmdb-js: a data-v1 build of lmdb-js
+
+**This is not the upstream `lmdb` package.** It is lmdb-js
+[v3.5.10](https://github.com/kriszyp/lmdb-js/releases/tag/v3.5.10) compiled
+for LMDB 0.9.29 (LMDB data format version 1, the format KERIpy and other
+py-lmdb programs read and write), published as `@keri-ts/lmdb-js` with
+prebuilt N-API binaries so consumers do not compile anything.
+
+It differs from upstream in three ways:
+
+- `binding.gyp` always builds the data-v1 LMDB and never the V8 API, so even a
+  source fallback build cannot produce a data-v2 or V8-linked addon.
+  `LMDB_DATA_V1` and `ENABLE_V8_FUNCTIONS` have no effect.
+- It carries the environment close fix from
+  [kriszyp/lmdb-js#388](https://github.com/kriszyp/lmdb-js/pull/388): without
+  it, closing a data-v1 environment never calls `mdb_env_close()` and leaks its
+  file descriptors and memory maps.
+- Prebuilt binaries ship as `@keri-ts/lmdb-js-linux-x64`,
+  `@keri-ts/lmdb-js-linux-arm64` and `@keri-ts/lmdb-js-darwin-arm64`
+  (N-API, glibc on Linux). Other platforms fall back to a source build.
+
+Data-v1 builds lack the LMDB 0.9.90 features: encryption, assigned
+timestamps, direct writes, write metrics and remapping do not work, and
+`getUserSharedBuffer`, the `committed` event and `attemptLock`/`unlock` crash
+the process (they dereference state only LMDB 0.9.90 builds create). Upstream
+has the same behaviour in its own data-v1 builds. `fork/upstream-suite.mjs`
+lists the upstream tests that cover them.
+
+Versions are the upstream version followed by `-v1.N`. This package will be
+retired once upstream ships the close fix in a data-v1 release; switch back to
+`lmdb` then. Report problems with this build at
+https://github.com/kentbull/keri-ts/issues, not upstream.
+
+---
+
 [![license](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
 [![npm version](https://img.shields.io/npm/v/lmdb.svg?style=flat-square)](https://www.npmjs.org/package/lmdb)
 [![npm downloads](https://img.shields.io/npm/dw/lmdb)](https://www.npmjs.org/package/lmdb)

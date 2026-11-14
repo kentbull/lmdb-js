@@ -2,8 +2,10 @@
   "variables": {
       "os_linux_compiler%": "gcc",
       "use_robust%": "true",
-      "use_data_v1%": "false",
-      "enable_v8%": "true",
+      # @keri-ts/lmdb-js: always LMDB 0.9.29 (data format v1) and N-API only,
+      # so a source build can never produce a v2 or V8-linked addon.
+      "use_data_v1": "true",
+      "enable_v8": "false",
       "enable_fast_api_calls%": "true",
       "enable_pointer_compression%": "false",
       "openssl_fips": "X",
@@ -15,15 +17,11 @@
     ['OS=="win"', {
       "variables": {
         "enable_fast_api_calls%": "<!(echo %ENABLE_FAST_API_CALLS%)",
-        "enable_v8%": "<!(echo %ENABLE_V8_FUNCTIONS%)",
-        "use_data_v1%": "<!(echo %LMDB_DATA_V1%)",
       }
     }],
     ['OS!="win"', {
       "variables": {
         "enable_fast_api_calls%": "<!(echo $ENABLE_FAST_API_CALLS)",
-        "enable_v8%": "<!(echo $ENABLE_V8_FUNCTIONS)",
-        "use_data_v1%": "<!(echo $LMDB_DATA_V1)",
       }
     }]
   ],
